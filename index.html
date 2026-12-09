@@ -1,401 +1,145 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
-    <meta charset="UTF-8">
-
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>DevLens AI</title>
-
-    <link rel="stylesheet" href="style.css">
-
-    <!-- Chart.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-
-    <!-- Chart Data Labels -->
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
-
-    <!-- jsPDF -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitAudit</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
 </head>
-
 <body>
-
-    <div class="container">
-
-        <!-- HEADER -->
-
-        <header>
-
-            <h1>DevLens AI</h1>
-
-            <p>
-                AI-Powered GitHub Profile Analyzer for Developers, Interns, and Job Seekers
-            </p>
-
-        </header>
-
-        <!-- SEARCH -->
-
-        <section class="search-section">
-
-            <input
-                type="text"
-                id="username"
-                placeholder="Enter GitHub Username">
-
-            <button onclick="getProfile()">
-
-                Analyze
-
-            </button>
-
-        </section>
-
-        <!-- LOADING -->
-
-        <div id="loading" class="hidden">
-
-            <div class="spinner"></div>
-
-            <p id="loadingText">
-
-                Analyzing GitHub Profile...
-
-            </p>
-
-        </div>
-
-        <!-- ERROR BOX -->
-
-        <div id="errorBox" class="hidden">
-
-        </div>
-
-        <!-- PROFILE DASHBOARD -->
-
-        <div id="dashboard">
-
-        </div>
-
-        <!-- SCORE SECTION -->
-
-        <section
-            id="scoreSection"
-            class="hidden">
-
-            <div class="score-grid">
-
-                <div class="score-card">
-
-                    <h3>
-                        GitHub Score
-                    </h3>
-
-                    <p id="githubScore">
-                        0
-                    </p>
-
-                </div>
-
-                <div class="score-card">
-
-                    <h3>
-                        Career Readiness
-                    </h3>
-
-                    <p id="careerScore">
-                        0%
-                    </p>
-
-                </div>
-
-                <div class="score-card">
-
-                    <h3>
-                        Total Stars
-                    </h3>
-
-                    <p id="totalStars">
-                        0
-                    </p>
-
-                </div>
-
-                <div class="score-card">
-
-                    <h3>
-                        Repositories
-                    </h3>
-
-                    <p id="repoCount">
-                        0
-                    </p>
-
-                </div>
-
-                <div class="score-card">
-
-                    <h3>
-                        Profile Grade
-                    </h3>
-
-                    <p id="profileGrade">
-                        -
-                    </p>
-
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- DEVELOPER CLASSIFICATION -->
-
-        <section
-            id="developerSection"
-            class="hidden">
-
-            <h2>
-
-                Developer Classification
-
-            </h2>
-
-            <div class="analysis-box">
-
-                <div id="developerType">
-
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- TECH STACK -->
-
-        <section
-            id="stackSection"
-            class="hidden">
-
-            <h2>
-
-                Technology Stack Detection
-
-            </h2>
-
-            <div id="techStack">
-
-            </div>
-
-        </section>
-
-        <!-- AI INSIGHTS -->
-
-        <section
-            id="insightsSection"
-            class="hidden">
-
-            <h2>
-
-                AI Insights
-
-            </h2>
-
-            <div
-                id="insightsGrid"
-                class="insights-grid">
-
-            </div>
-
-        </section>
-
-        <!-- TOP REPOSITORIES -->
-
-        <section
-            id="repoSection"
-            class="hidden">
-
-            <h2>
-
-                Top 5 Repositories
-
-            </h2>
-
-            <table>
-
-                <thead>
-
-                    <tr>
-
-                        <th>
-                            Repository
-                        </th>
-
-                        <th>
-                            Language
-                        </th>
-
-                        <th>
-                            Stars
-                        </th>
-
-                    </tr>
-
-                </thead>
-
-                <tbody id="repoTable">
-
-                </tbody>
-
-            </table>
-
-        </section>
-
-        <!-- ACTIVITY TIMELINE -->
-
-        <section
-            id="activitySection"
-            class="hidden">
-
-            <h2>
-
-                Recent Activity Timeline
-
-            </h2>
-
-            <div id="activityTimeline">
-
-            </div>
-
-        </section>
-
-        <!-- LANGUAGE ANALYSIS -->
-
-        <section
-            id="chartSection"
-            class="hidden">
-
-            <h2>
-
-                Language Analysis
-
-            </h2>
-
-            <div class="analysis-box">
-
-                <p id="languageSummary">
-
-                    Language analysis will appear here.
-
-                </p>
-
-            </div>
-
-            <div class="chart-wrapper">
-
-                <canvas id="languageChart">
-
-                </canvas>
-
-            </div>
-
-        </section>
-
-        <!-- AI ASSISTANT -->
-
-        <section
-            id="questionSection"
-            class="hidden">
-
-            <h2>
-
-                Ask About This Profile
-
-            </h2>
-
-            <p id="aiStatus">
-
-                🟢 AI Assistant Ready
-
-            </p>
-
-            <div class="question-box">
-
-                <input
-                    type="text"
-                    id="questionInput"
-                    placeholder="Ask a question about this profile">
-
-                <button onclick="answerQuestion()">
-
-                    Ask
-
-                </button>
-
-            </div>
-
-            <div id="questionAnswer">
-
-                Ask questions like:
-
-                <ul>
-
-                    <li>
-                        What are this developer's strengths?
-                    </li>
-
-                    <li>
-                        Is this profile internship ready?
-                    </li>
-
-                    <li>
-                        Is this profile suitable for web development?
-                    </li>
-
-                    <li>
-                        What career path is recommended?
-                    </li>
-
-                </ul>
-
-            </div>
-
-        </section>
-
-        <!-- PDF DOWNLOAD -->
-
-        <section
-            id="downloadSection"
-            class="hidden">
-
-            <button id="pdfBtn">
-
-                Download PDF Report
-
-            </button>
-
-        </section>
-
-        <!-- FOOTER -->
-
-        <footer>
-
-            <p>
-
-                DevLens AI • GitHub Profile Intelligence Platform
-
-            </p>
-
-        </footer>
-
+  <header class="minimal-header">
+    <div class="brand">
+      <img src="/favicon.svg" alt="GitAudit" width="24" height="24" />
+      <span>GitAudit</span>
     </div>
+  </header>
 
-    <script src="script.js"></script>
+  <main class="stage">
+    <div class="center-wrap">
+      <h1 class="hero-title">Audit any GitHub profile in seconds</h1>
 
+      <div class="prompt-box">
+        <div class="input-row">
+          <input
+            id="usernameInput"
+            type="text"
+            placeholder="Enter GitHub username or URL (e.g. sowndaryasree)..."
+            autocomplete="off"
+          />
+          <button id="analyzeBtn" class="send-btn" type="button" aria-label="Analyze profile">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+          </button>
+        </div>
+
+        <div id="compareRow" class="compare-row hidden">
+          <input
+            id="compareInput"
+            type="text"
+            placeholder="Second GitHub username to compare side-by-side..."
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="prompt-toolbar">
+          <div class="toolbar-left">
+            <button id="toggleCompareBtn" class="icon-btn" type="button">+ Compare Profile</button>
+            <button class="icon-btn sample-btn" data-user="sowndaryasree" type="button">Try: sowndaryasree</button>
+            <button class="icon-btn sample-btn" data-user="torvalds" type="button">Try: torvalds</button>
+          </div>
+          <span id="statusHint" class="hint-text"></span>
+        </div>
+      </div>
+
+      <div id="errorBanner" class="error-banner hidden"></div>
+
+      <!-- SINGLE PROFILE RESULT -->
+      <div id="resultCard" class="response-card hidden">
+        <div class="profile-top">
+          <div class="identity">
+            <img id="avatarImg" src="" alt="Avatar" />
+            <div>
+              <div class="name-line">
+                <a id="profileLink" href="#" target="_blank" rel="noopener">Name</a>
+                <span id="roleBadge" class="role-badge">AI / ML Engineer</span>
+              </div>
+              <p id="bioText" class="bio-text"></p>
+            </div>
+          </div>
+
+          <div class="toolbar-left">
+            <button id="saveCardBtn" class="icon-btn" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+              </svg>
+              <span>Save Card</span>
+            </button>
+            <button id="resetBtn" class="icon-btn" type="button">+ Check Another</button>
+          </div>
+        </div>
+
+        <div class="metrics-strip">
+          <div class="metric-item">
+            <span class="metric-label">READINESS</span>
+            <span id="readinessVal" class="metric-val accent">0/100</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">ORIGINAL REPOS</span>
+            <span id="origReposVal" class="metric-val">0</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">DOCUMENTED</span>
+            <span id="docPctVal" class="metric-val">0%</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">LIVE DEMOS</span>
+            <span id="liveCountVal" class="metric-val">0</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">STARS</span>
+            <span id="starsVal" class="metric-val">0</span>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-head">
+            <span>Language Stack</span>
+            <span id="langSummaryText" class="muted-small"></span>
+          </div>
+          <div id="langBar" class="lang-bar"></div>
+          <div id="langLegend" class="lang-legend"></div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-head"><span>Actionable Audit Fixes</span></div>
+          <ul id="fixesList" class="fixes-list"></ul>
+        </div>
+
+        <div class="section-block">
+          <div class="section-head"><span>Top Original Repositories</span></div>
+          <div id="topReposList" class="repos-list"></div>
+        </div>
+
+        <div class="ask-bar">
+          <input id="askInput" type="text" placeholder="Ask about this profile (e.g. Is this internship ready? Which repos need fixes?)..." />
+          <button id="askBtn" class="icon-btn" type="button">Ask</button>
+        </div>
+        <div id="askOutput" class="ask-output hidden"></div>
+      </div>
+
+      <!-- COMPARE TWO PROFILES RESULT -->
+      <div id="compareCard" class="response-card hidden">
+        <div class="profile-top">
+          <span class="role-badge">Side-by-Side Comparison</span>
+          <button id="resetCompareBtn" class="icon-btn" type="button">+ Check Another</button>
+        </div>
+        <div id="compareTableWrap" class="table-wrap"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
 </body>
-
 </html>

@@ -1,2249 +1,322 @@
-/* =====================================
-   GROQ API KEY
-===================================== */
+let currentAudit = null;
 
-const GROQ_API_KEY =
-"";
+const LANG_COLORS = ["#38bdf8", "#22c55e", "#f59e0b", "#a855f7", "#f43f5e", "#64748b"];
 
-/* =====================================
-   GLOBAL VARIABLES
-===================================== */
-
-let currentProfile = null;
-
-let currentRepos = [];
-
-let chartInstance = null;
-
-let profileAnalysis = {};
-
-let loadingInterval;
-
-/* =====================================
-   LOADING MESSAGES
-===================================== */
-
-const loadingMessages = [
-
-    "Fetching GitHub profile...",
-
-    "Analyzing repositories...",
-
-    "Calculating GitHub score...",
-
-    "Detecting developer specialization...",
-
-    "Generating AI insights...",
-
-    "Preparing dashboard..."
-];
-
-/* =====================================
-   SHOW LOADING
-===================================== */
-
-function showLoading(){
-
-    const loading =
-    document.getElementById(
-        "loading"
-    );
-
-    loading.classList.remove(
-        "hidden"
-    );
-
-    let index = 0;
-
-    document.getElementById(
-        "loadingText"
-    ).innerText =
-    loadingMessages[0];
-
-    loadingInterval =
-
-    setInterval(()=>{
-
-        index++;
-
-        if(
-            index >=
-            loadingMessages.length
-        ){
-
-            index = 0;
-        }
-
-        document
-        .getElementById(
-            "loadingText"
-        )
-        .innerText =
-
-        loadingMessages[index];
-
-    },1000);
+function parseUsername(raw) {
+  const clean = String(raw || "").trim().replace(/\/+$/, "");
+  if (!clean) return "";
+  const match = clean.match(/github\.com\/([^/?#]+)/i);
+  return match ? match[1] : clean.replace(/^@/, "");
 }
 
-/* =====================================
-   HIDE LOADING
-===================================== */
-
-function hideLoading(){
-
-    clearInterval(
-        loadingInterval
-    );
-
-    document
-    .getElementById(
-        "loading"
-    )
-    .classList
-    .add(
-        "hidden"
-    );
-}
-
-/* =====================================
-   ERROR BOX
-===================================== */
-
-function showError(message){
-
-    const errorBox =
-
-    document.getElementById(
-        "errorBox"
-    );
-
-    errorBox.innerText =
-    message;
-
-    errorBox.classList.remove(
-        "hidden"
-    );
-}
-
-function hideError(){
-
-    document
-    .getElementById(
-        "errorBox"
-    )
-    .classList
-    .add(
-        "hidden"
-    );
-}
-
-/* =====================================
-   SHOW DASHBOARD
-===================================== */
-
-function showSections(){
-
-    const sections = [
-
-        "scoreSection",
-
-        "developerSection",
-
-        "stackSection",
-
-        "insightsSection",
-
-        "repoSection",
-
-        "activitySection",
-
-        "chartSection",
-
-        "questionSection",
-
-        "downloadSection"
-    ];
-
-    sections.forEach(id=>{
-
-        document
-        .getElementById(id)
-        .classList
-        .remove(
-            "hidden"
-        );
-
-    });
-}
-
-/* =====================================
-   MAIN ANALYSIS
-===================================== */
-
-async function getProfile(){
-
-    hideError();
-
-    const username =
-
-    document
-    .getElementById(
-        "username"
-    )
-    .value
-    .trim();
-
-    if(!username){
-
-        showError(
-            "Please enter a GitHub username."
-        );
-
-        return;
-    }
-
-    showLoading();
-
-    try{
-
-        const profileResponse =
-
-        await fetch(
-
-        `https://api.github.com/users/${username}`
-
-        );
-
-        const profile =
-
-        await profileResponse.json();
-
-        if(profile.message){
-
-            hideLoading();
-
-            showError(
-                "GitHub user not found."
-            );
-
-            return;
-        }
-
-        const repoResponse =
-
-        await fetch(
-
-        `https://api.github.com/users/${username}/repos?per_page=100`
-
-        );
-
-        const repos =
-
-        await repoResponse.json();
-
-        currentProfile =
-        profile;
-
-        currentRepos =
-        repos;
-
-        renderProfile(
-            profile
-        );
-
-        calculateScores(
-            profile,
-            repos
-        );
-
-        classifyDeveloper(
-            repos
-        );
-
-        detectTechStack(
-            repos
-        );
-
-        generateLanguageSummary(
-            repos
-        );
-
-        generateInsights(
-            profile,
-            repos
-        );
-
-        generateRepoTable(
-            repos
-        );
-
-        generateTimeline(
-            repos
-        );
-
-        createLanguageChart(
-            repos
-        );
-
-        calculateProfileQuality();
-
-        showSections();
-
-        hideLoading();
-
-    }
-
-    catch(error){
-
-        console.error(
-            error
-        );
-
-        hideLoading();
-
-        showError(
-            "Unable to fetch GitHub profile."
-        );
-    }
-}
-
-/* =====================================
-   PROFILE CARD
-===================================== */
-
-function renderProfile(profile){
-
-    document
-    .getElementById(
-        "dashboard"
-    )
-    .innerHTML =
-
-`
-<div class="profile-card">
-
-<img
-src="${profile.avatar_url}"
-alt="Profile">
-
-<h2>
-
-${profile.name ||
-profile.login}
-
-</h2>
-
-<p>
-
-${profile.bio ||
-"No bio available"}
-
-</p>
-
-<p>
-
-Followers:
-${profile.followers}
-
-</p>
-
-<p>
-
-Following:
-${profile.following}
-
-</p>
-
-<p>
-
-Repositories:
-${profile.public_repos}
-
-</p>
-
-<a
-href="${profile.html_url}"
-target="_blank">
-
-View GitHub Profile
-
-</a>
-
-</div>
-`;
-}
-
-/* =====================================
-   TOTAL STARS
-===================================== */
-
-function getTotalStars(){
-
-    return currentRepos.reduce(
-
-        (total,repo)=>
-
-        total +
-
-        repo.stargazers_count,
-
-        0
-    );
-}
-
-/* =====================================
-   TOP LANGUAGE
-===================================== */
-
-function getTopLanguage(){
-
-    const languages = {};
-
-    currentRepos.forEach(repo=>{
-
-        if(repo.language){
-
-            languages[
-                repo.language
-            ] =
-
-            (
-                languages[
-                    repo.language
-                ] || 0
-            ) + 1;
-        }
-    });
-
-    let topLanguage = "";
-
-    let maxCount = 0;
-
-    Object.keys(
-        languages
-    ).forEach(language=>{
-
-        if(
-
-            languages[
-                language
-            ] > maxCount
-
-        ){
-
-            maxCount =
-
-            languages[
-                language
-            ];
-
-            topLanguage =
-            language;
-        }
-
-    });
-
-    return topLanguage;
-}
-
-/* =====================================
-   GITHUB SCORE + CAREER SCORE
-===================================== */
-
-function calculateScores(
+async function fetchGitHubAudit(username) {
+  const [userRes, reposRes] = await Promise.all([
+    fetch(`https://api.github.com/users/${encodeURIComponent(username)}`),
+    fetch(`https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&sort=updated`)
+  ]);
+
+  if (!userRes.ok) {
+    throw new Error(userRes.status === 404 ? `User "${username}" not found on GitHub.` : "GitHub API rate limit reached. Try again shortly.");
+  }
+
+  const profile = await userRes.json();
+  const repos = await reposRes.json();
+  const originalRepos = Array.isArray(repos) ? repos.filter((r) => !r.fork) : [];
+  const targetRepos = originalRepos.length ? originalRepos : (Array.isArray(repos) ? repos : []);
+
+  const totalStars = targetRepos.reduce((sum, r) => sum + (r.stargazers_count || 0), 0);
+  const withDesc = targetRepos.filter((r) => r.description && r.description.trim().length > 5);
+  const withLive = targetRepos.filter((r) => r.homepage && r.homepage.trim().length > 4);
+  const withTopics = targetRepos.filter((r) => Array.isArray(r.topics) && r.topics.length > 0);
+  const noDescRepos = targetRepos.filter((r) => !r.description || r.description.trim().length <= 5).map((r) => r.name);
+
+  const docPct = targetRepos.length ? Math.round((withDesc.length / targetRepos.length) * 100) : 0;
+
+  // Language breakdown
+  const langCounts = {};
+  targetRepos.forEach((r) => {
+    if (r.language) langCounts[r.language] = (langCounts[r.language] || 0) + 1;
+  });
+  const sortedLangs = Object.entries(langCounts).sort((a, b) => b[1] - a[1]);
+  const primaryLang = sortedLangs[0]?.[0] || "Multi-Language";
+
+  // Role detection
+  const combinedText = targetRepos.map((r) => `${r.name} ${r.description || ""}`).join(" ").toLowerCase();
+  let role = "Software Developer";
+  if (/(gnn|neural|machine|deep|nlp|scam|lstm|ai|ml|dataset|model)/.test(combinedText) || primaryLang === "Python" || primaryLang === "Jupyter Notebook") {
+    role = "AI / ML Engineer";
+  } else if (/(react|frontend|portfolio|html|css|next|web|ui)/.test(combinedText) || primaryLang === "JavaScript" || primaryLang === "TypeScript") {
+    role = "Full-Stack / Web Developer";
+  } else if (/(api|backend|spring|node|server|database|sql)/.test(combinedText) || primaryLang === "Java") {
+    role = "Backend / Systems Engineer";
+  }
+
+  // Recruiter Readiness Score (0 - 100)
+  let score = 0;
+  score += Math.min(25, targetRepos.length * 4);              // Original projects (up to 25)
+  score += Math.round((docPct / 100) * 25);                   // Description coverage (up to 25)
+  score += Math.min(20, withLive.length * 5);                 // Deployed live demos (up to 20)
+  score += profile.bio ? 10 : 0;                              // Profile bio (10)
+  score += profile.blog ? 10 : 0;                             // Portfolio / website link (10)
+  score += Math.min(10, totalStars * 2 + profile.followers);  // Community traction (up to 10)
+  score = Math.min(100, Math.max(5, score));
+
+  // Actionable fixes
+  const fixes = [];
+  if (noDescRepos.length > 0) {
+    fixes.push(`Add clear descriptions to ${noDescRepos.length} repo(s): ${noDescRepos.slice(0, 3).join(", ")}${noDescRepos.length > 3 ? "..." : ""}.`);
+  }
+  if (withLive.length < Math.min(3, targetRepos.length)) {
+    fixes.push(`Add live Vercel/demo URLs in the GitHub About section (${withLive.length} of ${targetRepos.length} original repos currently have live links).`);
+  }
+  if (!profile.bio || !profile.blog) {
+    fixes.push("Complete your GitHub profile bio and link your live portfolio URL.");
+  }
+  if (withTopics.length < Math.ceil(targetRepos.length / 2)) {
+    fixes.push("Add repository topic tags (e.g. machine-learning, javascript, python) to improve recruiter search visibility.");
+  }
+  if (fixes.length === 0) {
+    fixes.push("Strong recruiter-ready profile: high documentation coverage, live deployments, and clear project focus.");
+  }
+
+  // Top original repos ranked by live demo + description + stars
+  const topRepos = [...targetRepos]
+    .sort((a, b) => {
+      const scoreA = (a.stargazers_count * 3) + (a.homepage ? 4 : 0) + (a.description ? 2 : 0);
+      const scoreB = (b.stargazers_count * 3) + (b.homepage ? 4 : 0) + (b.description ? 2 : 0);
+      return scoreB - scoreA;
+    })
+    .slice(0, 4);
+
+  return {
     profile,
-    repos
-){
-
-    const totalStars =
-    getTotalStars();
-
-    const followers =
-    profile.followers;
-
-    const repoCount =
-    repos.length;
-
-    const accountAge =
-
-    new Date().getFullYear()
-
-    -
-
-    new Date(
-        profile.created_at
-    ).getFullYear();
-
-    let githubScore = 0;
-
-    /* REPOSITORIES */
-
-    githubScore +=
-    Math.min(
-        25,
-        repoCount
-    );
-
-    /* STARS */
-
-    githubScore +=
-    Math.min(
-        25,
-        totalStars
-    );
-
-    /* FOLLOWERS */
-
-    githubScore +=
-    Math.min(
-        20,
-        followers
-    );
-
-    /* BIO */
-
-    if(profile.bio){
-
-        githubScore += 10;
-    }
-
-    /* ACCOUNT AGE */
-
-    githubScore +=
-    Math.min(
-        20,
-        accountAge * 4
-    );
-
-    if(
-        githubScore > 100
-    ){
-
-        githubScore = 100;
-    }
-
-    /* CAREER SCORE */
-
-    let careerScore =
-
-        githubScore;
-
-    const descriptions =
-
-        repos.filter(
-
-            repo =>
-
-            repo.description
-
-        ).length;
-
-    if(
-
-        descriptions /
-
-        Math.max(
-            repoCount,
-            1
-        )
-
-        > 0.6
-
-    ){
-
-        careerScore += 5;
-    }
-
-    if(
-        careerScore > 100
-    ){
-
-        careerScore = 100;
-    }
-
-    document
-    .getElementById(
-        "githubScore"
-    )
-    .innerText =
-    githubScore;
-
-    document
-    .getElementById(
-        "careerScore"
-    )
-    .innerText =
-    careerScore + "%";
-
-    document
-    .getElementById(
-        "totalStars"
-    )
-    .innerText =
-    totalStars;
-
-    document
-    .getElementById(
-        "repoCount"
-    )
-    .innerText =
-    repoCount;
-
-    profileAnalysis.githubScore =
-    githubScore;
-
-    profileAnalysis.careerScore =
-    careerScore;
+    score,
+    role,
+    originalCount: targetRepos.length,
+    docPct,
+    liveCount: withLive.length,
+    totalStars,
+    sortedLangs,
+    primaryLang,
+    fixes: fixes.slice(0, 3),
+    noDescRepos,
+    topRepos
+  };
 }
 
-/* =====================================
-   DEVELOPER CLASSIFICATION
-===================================== */
-
-function classifyDeveloper(
-    repos
-){
-
-    const evidence = [];
-
-    let aiScore = 0;
-
-    let webScore = 0;
-
-    let backendScore = 0;
-
-    let mobileScore = 0;
-
-    let devopsScore = 0;
-
-    const topLanguage =
-    getTopLanguage();
-
-    repos.forEach(repo=>{
-
-        const name =
-
-        repo.name
-        .toLowerCase();
-
-        /* AI */
-
-        if(
-
-            name.includes("ai")
-
-            ||
-
-            name.includes("ml")
-
-            ||
-
-            name.includes(
-                "machine"
-            )
-
-            ||
-
-            name.includes(
-                "deep"
-            )
-
-            ||
-
-            name.includes(
-                "neural"
-            )
-
-        ){
-
-            aiScore += 15;
-
-            if(
-
-                !evidence.includes(
-
-                "AI repositories detected"
-
-                )
-
-            ){
-
-                evidence.push(
-
-                "AI repositories detected"
-
-                );
-            }
-        }
-
-        /* WEB */
-
-        if(
-
-            name.includes("web")
-
-            ||
-
-            name.includes("react")
-
-            ||
-
-            name.includes("frontend")
-
-            ||
-
-            name.includes("portfolio")
-
-            ||
-
-            name.includes("html")
-
-        ){
-
-            webScore += 15;
-
-            if(
-
-                !evidence.includes(
-
-                "Frontend projects detected"
-
-                )
-
-            ){
-
-                evidence.push(
-
-                "Frontend projects detected"
-
-                );
-            }
-        }
-
-        /* BACKEND */
-
-        if(
-
-            name.includes("api")
-
-            ||
-
-            name.includes("backend")
-
-            ||
-
-            name.includes("server")
-
-        ){
-
-            backendScore += 15;
-        }
-
-        /* MOBILE */
-
-        if(
-
-            name.includes("android")
-
-            ||
-
-            name.includes("flutter")
-
-            ||
-
-            name.includes("mobile")
-
-        ){
-
-            mobileScore += 15;
-        }
-
-        /* DEVOPS */
-
-        if(
-
-            name.includes("docker")
-
-            ||
-
-            name.includes("kubernetes")
-
-            ||
-
-            name.includes("devops")
-
-        ){
-
-            devopsScore += 15;
-        }
-
-    });
-
-    /* LANGUAGE BONUS */
-
-    if(
-        topLanguage ===
-        "Python"
-    ){
-
-        aiScore += 20;
-
-        evidence.push(
-            "Python dominates repositories"
-        );
-    }
-
-    if(
-        topLanguage ===
-        "JavaScript"
-    ){
-
-        webScore += 20;
-
-        evidence.push(
-            "JavaScript dominates repositories"
-        );
-    }
-
-    if(
-        topLanguage ===
-        "Java"
-    ){
-
-        backendScore += 20;
-    }
-
-    const roles = [
-
-        {
-            type:
-            "AI / ML Engineer",
-
-            score:
-            aiScore
-        },
-
-        {
-            type:
-            "Frontend Developer",
-
-            score:
-            webScore
-        },
-
-        {
-            type:
-            "Backend Developer",
-
-            score:
-            backendScore
-        },
-
-        {
-            type:
-            "Mobile Developer",
-
-            score:
-            mobileScore
-        },
-
-        {
-            type:
-            "DevOps Engineer",
-
-            score:
-            devopsScore
-        }
-
-    ];
-
-    roles.sort(
-
-        (a,b)=>
-
-        b.score -
-
-        a.score
-
-    );
-
-    const bestRole =
-    roles[0];
-
-    let confidence =
-
-        Math.min(
-
-            95,
-
-            50 +
-
-            bestRole.score
-
-        );
-
-    document
-    .getElementById(
-        "developerType"
-    )
-    .innerHTML =
-
-`
-<h3>
-
-${bestRole.type}
-
-</h3>
-
-<br>
-
-<b>
-
-Confidence:
-
-</b>
-
-${confidence}%
-
-<br><br>
-
-<b>
-
-Evidence:
-
-</b>
-
-<ul>
-
-${evidence.map(
-
-item =>
-
-`<li>${item}</li>`
-
-).join("")}
-
-</ul>
-`;
-
-    profileAnalysis
-    .developerType =
-    bestRole.type;
-
-    profileAnalysis
-    .developerConfidence =
-    confidence;
-
-    profileAnalysis
-    .evidence =
-    evidence;
+function renderSingleAudit(data) {
+  currentAudit = data;
+  document.getElementById("compareCard").classList.add("hidden");
+  const card = document.getElementById("resultCard");
+  card.classList.remove("hidden");
+
+  document.getElementById("avatarImg").src = data.profile.avatar_url;
+  const link = document.getElementById("profileLink");
+  link.textContent = data.profile.name || data.profile.login;
+  link.href = data.profile.html_url;
+
+  document.getElementById("roleBadge").textContent = data.role;
+  document.getElementById("bioText").textContent = data.profile.bio || `@${data.profile.login} • ${data.profile.public_repos} public repositories`;
+
+  document.getElementById("readinessVal").textContent = `${data.score}/100`;
+  document.getElementById("origReposVal").textContent = data.originalCount;
+  document.getElementById("docPctVal").textContent = `${data.docPct}%`;
+  document.getElementById("liveCountVal").textContent = data.liveCount;
+  document.getElementById("starsVal").textContent = data.totalStars;
+
+  // Language bar
+  const totalLangRepos = data.sortedLangs.reduce((s, [, c]) => s + c, 0) || 1;
+  document.getElementById("langSummaryText").textContent = `Primary: ${data.primaryLang}`;
+  document.getElementById("langBar").innerHTML = data.sortedLangs
+    .map(([lang, count], idx) => {
+      const pct = ((count / totalLangRepos) * 100).toFixed(1);
+      return `<div style="width:${pct}%;background:${LANG_COLORS[idx % LANG_COLORS.length]}" title="${lang}: ${pct}%"></div>`;
+    })
+    .join("");
+
+  document.getElementById("langLegend").innerHTML = data.sortedLangs
+    .slice(0, 5)
+    .map(([lang, count], idx) => {
+      const pct = Math.round((count / totalLangRepos) * 100);
+      return `<span><i class="legend-dot" style="background:${LANG_COLORS[idx % LANG_COLORS.length]}"></i>${lang} ${pct}%</span>`;
+    })
+    .join("");
+
+  document.getElementById("fixesList").innerHTML = data.fixes.map((f) => `<li>${f}</li>`).join("");
+
+  document.getElementById("topReposList").innerHTML = data.topRepos
+    .map((r) => `
+      <a class="repo-item" href="${r.html_url}" target="_blank" rel="noopener">
+        <div class="repo-title">
+          <span>${r.name}</span>
+          <span class="muted-small">${r.language || "Code"} &bull; &#9733; ${r.stargazers_count}</span>
+        </div>
+        <p class="repo-desc">${r.description ? r.description.slice(0, 78) : "No description added yet"}</p>
+      </a>
+    `)
+    .join("");
+
+  document.getElementById("askOutput").classList.add("hidden");
+  document.getElementById("askInput").value = "";
 }
 
-/* =====================================
-   TECH STACK DETECTION
-===================================== */
+function renderComparison(a, b) {
+  document.getElementById("resultCard").classList.add("hidden");
+  const card = document.getElementById("compareCard");
+  card.classList.remove("hidden");
 
-function detectTechStack(
-    repos
-){
-
-    const container =
-
-    document
-    .getElementById(
-        "techStack"
-    );
-
-    container.innerHTML = "";
-
-    const languageMap = {};
-
-    repos.forEach(repo=>{
-
-        if(repo.language){
-
-            languageMap[
-                repo.language
-            ] =
-
-            (
-                languageMap[
-                    repo.language
-                ] || 0
-            ) + 1;
-        }
-
-    });
-
-    Object.keys(
-        languageMap
-    )
-
-    .sort(
-
-        (a,b)=>
-
-        languageMap[b]
-
-        -
-
-        languageMap[a]
-
-    )
-
-    .forEach(language=>{
-
-        container.innerHTML +=
-
-`
-<div class="stack-card">
-
-<h3>
-
-${language}
-
-</h3>
-
-<p>
-
-${languageMap[language]}
- repositories
-
-</p>
-
-</div>
-`;
-
-    });
-
-    profileAnalysis.languages =
-    languageMap;
+  document.getElementById("compareTableWrap").innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>@${a.profile.login}</th>
+          <th>@${b.profile.login}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Detected Track</td><td>${a.role}</td><td>${b.role}</td></tr>
+        <tr><td>Recruiter Readiness</td><td><strong>${a.score}/100</strong></td><td><strong>${b.score}/100</strong></td></tr>
+        <tr><td>Original Repositories</td><td>${a.originalCount}</td><td>${b.originalCount}</td></tr>
+        <tr><td>Documentation Coverage</td><td>${a.docPct}%</td><td>${b.docPct}%</td></tr>
+        <tr><td>Live Deployed Demos</td><td>${a.liveCount}</td><td>${b.liveCount}</td></tr>
+        <tr><td>Total Stars</td><td>${a.totalStars}</td><td>${b.totalStars}</td></tr>
+        <tr><td>Primary Language</td><td>${a.primaryLang}</td><td>${b.primaryLang}</td></tr>
+      </tbody>
+    </table>
+  `;
 }
 
-/* =====================================
-   LANGUAGE SUMMARY
-===================================== */
+async function handleRun() {
+  const errEl = document.getElementById("errorBanner");
+  const hintEl = document.getElementById("statusHint");
+  errEl.classList.add("hidden");
 
-function generateLanguageSummary(
-    repos
-){
+  const user1 = parseUsername(document.getElementById("usernameInput").value);
+  const compareOpen = !document.getElementById("compareRow").classList.contains("hidden");
+  const user2 = compareOpen ? parseUsername(document.getElementById("compareInput").value) : "";
 
-    const languages =
+  if (!user1) {
+    errEl.textContent = "Enter a GitHub username or profile link to analyze.";
+    errEl.classList.remove("hidden");
+    return;
+  }
 
-    Object.keys(
-
-        profileAnalysis
-        .languages || {}
-
-    );
-
-    const topLanguage =
-    getTopLanguage();
-
-    const diversity =
-
-    languages.length;
-
-    let diversityText =
-    "Low";
-
-    if(diversity >= 5){
-
-        diversityText =
-        "High";
+  hintEl.textContent = "Fetching GitHub data...";
+  try {
+    if (user2) {
+      const [audit1, audit2] = await Promise.all([fetchGitHubAudit(user1), fetchGitHubAudit(user2)]);
+      renderComparison(audit1, audit2);
+    } else {
+      const audit1 = await fetchGitHubAudit(user1);
+      renderSingleAudit(audit1);
     }
-
-    else if(
-        diversity >= 3
-    ){
-
-        diversityText =
-        "Medium";
-    }
-
-    document
-    .getElementById(
-        "languageSummary"
-    )
-    .innerHTML =
-
-`
-<b>Primary Language:</b>
-${topLanguage}
-
-<br><br>
-
-<b>Languages Used:</b>
-${languages.join(", ")}
-
-<br><br>
-
-<b>Diversity:</b>
-${diversityText}
-
-<br><br>
-
-<b>Developer Focus:</b>
-${profileAnalysis.developerType}
-
-<br><br>
-
-<b>Confidence:</b>
-${profileAnalysis.developerConfidence}%
-`;
+    hintEl.textContent = "";
+  } catch (err) {
+    hintEl.textContent = "";
+    errEl.textContent = err.message;
+    errEl.classList.remove("hidden");
+  }
 }
 
-/* =====================================
-   AI INSIGHTS
-===================================== */
+function answerProfileQuestion() {
+  if (!currentAudit) return;
+  const q = document.getElementById("askInput").value.toLowerCase().trim();
+  const out = document.getElementById("askOutput");
+  if (!q) return;
 
-function generateInsights(
-    profile,
-    repos
-){
+  let reply = "";
+  if (/(ready|internship|job|hire|placement)/.test(q)) {
+    reply = currentAudit.score >= 75
+      ? `Yes — @${currentAudit.profile.login} scores ${currentAudit.score}/100 (${currentAudit.role}), with ${currentAudit.liveCount} live deployed project(s) and ${currentAudit.docPct}% repository documentation.`
+      : `Needs a few quick upgrades (${currentAudit.score}/100): ${currentAudit.fixes.join(" ")}`;
+  } else if (/(fix|missing|improve|weak|clean)/.test(q)) {
+    reply = currentAudit.noDescRepos.length
+      ? `Repositories missing descriptions: ${currentAudit.noDescRepos.join(", ")}. ${currentAudit.fixes.join(" ")}`
+      : currentAudit.fixes.join(" ");
+  } else if (/(lang|stack|skill|tech)/.test(q)) {
+    const langs = currentAudit.sortedLangs.map(([l, c]) => `${l} (${c})`).join(", ");
+    reply = `Primary track: ${currentAudit.role}. Languages across original repositories: ${langs || "None detected"}.`;
+  } else {
+    reply = `@${currentAudit.profile.login} is classified as ${currentAudit.role} (${currentAudit.score}/100 readiness) with ${currentAudit.originalCount} original repos, ${currentAudit.liveCount} live demos, and ${currentAudit.totalStars} stars.`;
+  }
 
-    const insights = [];
-
-    const totalStars =
-    getTotalStars();
-
-    const repoCount =
-    repos.length;
-
-    const followers =
-    profile.followers;
-
-    const topLanguage =
-    getTopLanguage();
-
-    const missingDescriptions =
-
-    repos.filter(
-
-        repo =>
-
-        !repo.description
-
-    ).length;
-
-    /* STRENGTHS */
-
-    if(
-        topLanguage ===
-        "Python"
-    ){
-
-        insights.push(
-
-        "Profile demonstrates strong Python expertise, making it suitable for AI/ML, automation, and backend development."
-
-        );
-    }
-
-    if(
-        totalStars > 0
-    ){
-
-        insights.push(
-
-        `Projects have received ${totalStars} stars, indicating community recognition and project usefulness.`
-
-        );
-    }
-
-    if(
-        repoCount >= 10
-    ){
-
-        insights.push(
-
-        "Repository count indicates consistent project-building activity."
-
-        );
-    }
-
-    /* IMPROVEMENTS */
-
-    if(
-        missingDescriptions > 0
-    ){
-
-        insights.push(
-
-        `${missingDescriptions} repositories are missing descriptions, which can reduce recruiter visibility.`
-
-        );
-    }
-
-    if(
-        followers < 10
-    ){
-
-        insights.push(
-
-        "Increasing GitHub engagement and networking can improve profile visibility."
-
-        );
-    }
-
-    /* CAREER */
-
-    insights.push(
-
-    `Current profile is most aligned with ${profileAnalysis.developerType}.`
-
-    );
-
-    insights.push(
-
-    "Adding detailed README files and project screenshots would significantly improve portfolio quality."
-
-    );
-
-    const grid =
-
-    document.getElementById(
-        "insightsGrid"
-    );
-
-    grid.innerHTML = "";
-
-    insights.forEach(insight=>{
-
-        grid.innerHTML +=
-
-`
-<div class="insight-card">
-
-${insight}
-
-</div>
-`;
-
-    });
-
-    profileAnalysis.insights =
-    insights;
+  out.textContent = reply;
+  out.classList.remove("hidden");
 }
 
-/* =====================================
-   TOP 5 REPOSITORIES
-===================================== */
-
-function generateRepoTable(
-    repos
-){
-
-    const table =
-
-    document.getElementById(
-        "repoTable"
-    );
-
-    table.innerHTML = "";
-
-    const topRepos =
-
-    [...repos]
-
-    .sort(
-
-        (a,b)=>
-
-        b.stargazers_count -
-
-        a.stargazers_count
-
-    )
-
-    .slice(0,5);
-
-    topRepos.forEach(repo=>{
-
-        table.innerHTML +=
-
-`
-<tr>
-
-<td>
-
-<a
-href="${repo.html_url}"
-target="_blank">
-
-${repo.name}
-
-</a>
-
-</td>
-
-<td>
-
-${repo.language || "-"}
-
-</td>
-
-<td>
-
-${repo.stargazers_count}
-
-</td>
-
-</tr>
-`;
-
-    });
-
-    profileAnalysis.topRepos =
-    topRepos;
+function resetUI() {
+  document.getElementById("usernameInput").value = "";
+  document.getElementById("compareInput").value = "";
+  document.getElementById("compareRow").classList.add("hidden");
+  document.getElementById("resultCard").classList.add("hidden");
+  document.getElementById("compareCard").classList.add("hidden");
+  document.getElementById("errorBanner").classList.add("hidden");
+  currentAudit = null;
+  document.getElementById("usernameInput").focus();
 }
 
-/* =====================================
-   RECENT ACTIVITY TIMELINE
-===================================== */
-
-function generateTimeline(
-    repos
-){
-
-    const timeline =
-
-    document.getElementById(
-        "activityTimeline"
-    );
-
-    timeline.innerHTML = "";
-
-    const recentRepos =
-
-    [...repos]
-
-    .sort(
-
-        (a,b)=>
-
-        new Date(
-            b.updated_at
-        )
-
-        -
-
-        new Date(
-            a.updated_at
-        )
-
-    )
-
-    .slice(0,5);
-
-    recentRepos.forEach(repo=>{
-
-        timeline.innerHTML +=
-
-`
-<div class="timeline-item">
-
-<strong>
-
-${repo.name}
-
-</strong>
-
-<br><br>
-
-Updated:
-${new Date(
-    repo.updated_at
-).toLocaleDateString()}
-
-<br><br>
-
-Language:
-${repo.language || "N/A"}
-
-</div>
-`;
-
-    });
-
-}
-
-/* =====================================
-   PROFILE QUALITY SCORE
-===================================== */
-
-function calculateProfileQuality(){
-
-    let score = 100;
-
-    const missingDescriptions =
-
-    currentRepos.filter(
-
-        repo =>
-
-        !repo.description
-
-    ).length;
-
-    score -=
-    missingDescriptions * 3;
-
-    if(
-        !currentProfile.bio
-    ){
-
-        score -= 10;
-    }
-
-    if(
-        currentProfile.followers < 5
-    ){
-
-        score -= 5;
-    }
-
-    if(score < 0){
-
-        score = 0;
-    }
-
-    profileAnalysis.profileQuality =
-    score;
-}
-
-/* =====================================
-   LANGUAGE DISTRIBUTION CHART
-===================================== */
-
-function createLanguageChart(
-    repos
-){
-
-    const languageMap = {};
-
-    repos.forEach(repo=>{
-
-        if(repo.language){
-
-            languageMap[
-                repo.language
-            ] =
-
-            (
-                languageMap[
-                    repo.language
-                ] || 0
-            ) + 1;
-        }
-
-    });
-
-    const labels =
-
-    Object.keys(
-        languageMap
-    );
-
-    const values =
-
-    Object.values(
-        languageMap
-    );
-
-    const canvas =
-
-    document.getElementById(
-        "languageChart"
-    );
-
-    if(!canvas){
-
-        return;
-    }
-
-    const ctx =
-
-    canvas.getContext(
-        "2d"
-    );
-
-    if(chartInstance){
-
-        chartInstance.destroy();
-    }
-
-    chartInstance =
-
-    new Chart(ctx,{
-
-        type:"doughnut",
-
-        data:{
-
-            labels:labels,
-
-            datasets:[{
-
-                data:values,
-
-                borderWidth:2,
-
-                backgroundColor:[
-
-                    "#ffffff",
-
-                    "#d6d6d6",
-
-                    "#b5b5b5",
-
-                    "#909090",
-
-                    "#6f6f6f",
-
-                    "#555555",
-
-                    "#3a3a3a",
-
-                    "#222222"
-
-                ]
-
-            }]
-        },
-
-        plugins:[
-            ChartDataLabels
-        ],
-
-        options:{
-
-            responsive:true,
-
-            maintainAspectRatio:false,
-
-            cutout:"60%",
-
-            plugins:{
-
-                legend:{
-
-                    position:"bottom",
-
-                    labels:{
-
-                        color:"#ffffff",
-
-                        padding:20,
-
-                        font:{
-
-                            size:13
-                        }
-                    }
-                },
-
-                datalabels:{
-
-                    color:"#000",
-
-                    font:{
-
-                        weight:"bold",
-
-                        size:12
-                    },
-
-                    formatter:(value,ctx)=>{
-
-                        const total =
-
-                        ctx.dataset.data.reduce(
-
-                            (a,b)=>
-
-                            a+b,
-
-                            0
-
-                        );
-
-                        return Math.round(
-
-                            value /
-                            total *
-                            100
-
-                        ) + "%";
-                    }
-                }
-            }
-        }
-    });
-}
-
-/* =====================================
-   GROQ AI
-===================================== */
-
-async function askAI(prompt){
-
-    try{
-
-        const response =
-
-        await fetch(
-
-        "https://api.groq.com/openai/v1/chat/completions",
-
-        {
-
-            method:"POST",
-
-            headers:{
-
-                "Content-Type":
-                "application/json",
-
-                "Authorization":
-                `Bearer ${GROQ_API_KEY}`
-
-            },
-
-            body:JSON.stringify({
-
-                model:
-                "llama-3.3-70b-versatile",
-
-                messages:[
-
-                    {
-
-                        role:"system",
-
-                        content:
-`
-You are an expert GitHub recruiter,
-career mentor and software engineer.
-
-Analyze GitHub profiles professionally.
-
-Give:
-- strengths
-- weaknesses
-- internship readiness
-- job readiness
-- developer classification
-- career recommendations
-
-Keep answers concise.
-`
-                    },
-
-                    {
-
-                        role:"user",
-
-                        content:prompt
-
-                    }
-
-                ],
-
-                temperature:0.7,
-
-                max_tokens:500
-
-            })
-
-        });
-
-        const data =
-
-        await response.json();
-
-        console.log(
-            "Groq Response:",
-            data
-        );
-
-        if(data.error){
-
-            return data.error.message;
-        }
-
-        return data
-        ?.choices?.[0]
-        ?.message?.content
-
-        ||
-
-        "No response generated.";
-
-    }
-
-    catch(error){
-
-        console.error(error);
-
-        return "Unable to generate AI response.";
-    }
-}
-
-/* =====================================
-   ASK ABOUT PROFILE
-===================================== */
-
-async function answerQuestion(){
-
-    const question =
-
-    document
-    .getElementById(
-        "questionInput"
-    )
-    .value
-    .toLowerCase()
-    .trim();
-
-    const answerBox =
-
-    document
-    .getElementById(
-        "questionAnswer"
-    );
-
-    if(!question){
-
-        answerBox.innerHTML =
-        "Please ask a question.";
-
-        return;
-    }
-
-    const githubScore =
-    profileAnalysis.githubScore;
-
-    const careerScore =
-    profileAnalysis.careerScore;
-
-    const developerType =
-    profileAnalysis.developerType;
-
-    const totalStars =
-    getTotalStars();
-
-    const repoCount =
-    currentRepos.length;
-
-    let answer = "";
-
-    /* STRENGTHS */
-
-    if(
-        question.includes("strength")
-    ){
-
-        answer =
-
-        `
-        Strengths:
-
-        • Developer Type:
-        ${developerType}
-
-        • GitHub Score:
-        ${githubScore}/100
-
-        • Total Repositories:
-        ${repoCount}
-
-        • Total Stars:
-        ${totalStars}
-
-        • Strongest Language:
-        ${getTopLanguage()}
-        `;
-    }
-
-    /* WEAKNESSES */
-
-    else if(
-        question.includes("weak")
-    ){
-
-        answer =
-
-        `
-        Areas for Improvement:
-
-        • Add more repository descriptions
-
-        • Improve README files
-
-        • Increase GitHub engagement
-
-        • Add project screenshots
-
-        • Build more advanced projects
-        `;
-    }
-
-    /* INTERNSHIP */
-
-    else if(
-
-        question.includes(
-            "internship"
-        )
-
-    ){
-
-        if(careerScore >= 80){
-
-            answer =
-
-            `
-            This profile appears internship ready.
-
-            Strong repository activity,
-            good technology stack,
-            and consistent project work.
-            `;
-        }
-
-        else{
-
-            answer =
-
-            `
-            More projects and documentation
-            are recommended before applying
-            for internships.
-            `;
-        }
-    }
-
-    /* JOB READY */
-
-    else if(
-
-        question.includes("job")
-
-        ||
-
-        question.includes("hire")
-
-    ){
-
-        if(careerScore >= 85){
-
-            answer =
-
-            `
-            This profile shows strong
-            job readiness and demonstrates
-            practical development skills.
-            `;
-        }
-
-        else{
-
-            answer =
-
-            `
-            Additional projects,
-            contributions,
-            and documentation
-            would improve job readiness.
-            `;
-        }
-    }
-
-    /* WEB DEVELOPMENT */
-
-    else if(
-
-        question.includes("web")
-
-    ){
-
-        if(
-
-            developerType.includes(
-                "Frontend"
-            )
-
-        ){
-
-            answer =
-
-            `
-            This profile is suitable
-            for Web Development roles.
-
-            Strong JavaScript and
-            frontend indicators detected.
-            `;
-        }
-
-        else{
-
-            answer =
-
-            `
-            Limited web development
-            evidence detected.
-
-            More frontend projects
-            are recommended.
-            `;
-        }
-    }
-
-    /* AI ML */
-
-    else if(
-
-        question.includes("ai")
-
-        ||
-
-        question.includes("ml")
-
-        ||
-
-        question.includes(
-            "machine learning"
-        )
-
-    ){
-
-        answer =
-
-        `
-        AI / ML Analysis:
-
-        Developer Type:
-        ${developerType}
-
-        Top Language:
-        ${getTopLanguage()}
-
-        GitHub Score:
-        ${githubScore}
-
-        Confidence:
-        ${profileAnalysis.developerConfidence}%
-        `;
-    }
-
-    /* REPOSITORIES */
-
-    else if(
-
-        question.includes("repo")
-
-        ||
-
-        question.includes(
-            "repository"
-        )
-
-    ){
-
-        answer =
-
-        `
-        Repository Statistics:
-
-        Total Repositories:
-        ${repoCount}
-
-        Total Stars:
-        ${totalStars}
-
-        Primary Language:
-        ${getTopLanguage()}
-        `;
-    }
-
-    /* DEFAULT */
-
-    else{
-
-        answer =
-
-        `
-        I can answer questions about:
-
-        • Strengths
-
-        • Weaknesses
-
-        • Internship Readiness
-
-        • Job Readiness
-
-        • AI/ML Focus
-
-        • Web Development
-
-        • Repositories
-
-        • Career Recommendations
-        `;
-    }
-
-    answerBox.innerHTML =
-    answer.replace(
-        /\n/g,
-        "<br>"
-    );
-}
-/* =====================================
-   PDF REPORT
-===================================== */
-
-async function downloadPDF(){
-
-    const { jsPDF } =
-    window.jspdf;
-
-    const pdf =
-    new jsPDF();
-
-    let y = 20;
-
-    pdf.setFontSize(18);
-
-    pdf.text(
-
-        "GitHub Profile Analysis Report",
-
-        20,
-
-        y
-
-    );
-
-    y += 10;
-
-    pdf.setFontSize(12);
-
-    pdf.text(
-
-        `Name: ${
-        currentProfile.name ||
-        currentProfile.login
-        }`,
-
-        20,
-
-        y
-
-    );
-
-    y += 10;
-
-    pdf.text(
-
-        `Developer Type: ${
-        profileAnalysis.developerType
-        }`,
-
-        20,
-
-        y
-
-    );
-
-    y += 10;
-
-    pdf.text(
-
-        `Confidence: ${
-        profileAnalysis.developerConfidence
-        }%`,
-
-        20,
-
-        y
-
-    );
-
-    y += 10;
-
-    pdf.text(
-
-        `GitHub Score: ${
-        profileAnalysis.githubScore
-        }`,
-
-        20,
-
-        y
-
-    );
-
-    y += 10;
-
-    pdf.text(
-
-        `Career Score: ${
-        profileAnalysis.careerScore
-        }%`,
-
-        20,
-
-        y
-
-    );
-
-    y += 15;
-
-    pdf.text(
-
-        "AI Insights:",
-
-        20,
-
-        y
-
-    );
-
-    y += 10;
-
-    profileAnalysis.insights
-    .forEach(insight=>{
-
-        const lines =
-
-        pdf.splitTextToSize(
-
-            "- " + insight,
-
-            170
-
-        );
-
-        pdf.text(
-
-            lines,
-
-            20,
-
-            y
-
-        );
-
-        y +=
-        lines.length * 7;
-
-    });
-
-    y += 10;
-
-    pdf.text(
-
-        "Top Repositories:",
-
-        20,
-
-        y
-
-    );
-
-    y += 10;
-
-    profileAnalysis.topRepos
-    .forEach(repo=>{
-
-        pdf.text(
-
-        `${repo.name} - (${repo.stargazers_count} stars)`,
-
-        20,
-
-        y
-
-        );
-
-        y += 15;
-
-    });
-
-    pdf.save(
-
-        `${
-        currentProfile.login
-        }-GitHub-Report.pdf`
-
-    );
-}
-
-/* =====================================
-   ENTER KEY SUPPORT
-===================================== */
-
-document
-.getElementById(
-    "username"
-)
-.addEventListener(
-
-    "keypress",
-
-    function(e){
-
-        if(
-            e.key === "Enter"
-        ){
-
-            getProfile();
-        }
-    }
-
-);
-
-document
-.getElementById(
-    "questionInput"
-)
-.addEventListener(
-
-    "keypress",
-
-    function(e){
-
-        if(
-            e.key === "Enter"
-        ){
-
-            answerQuestion();
-        }
-    }
-
-);
-
-/* =====================================
-   PDF BUTTON
-===================================== */
-
-document
-.getElementById(
-    "pdfBtn"
-)
-.addEventListener(
-
-    "click",
-
-    downloadPDF
-
-);
-
-/* =====================================
-   STARTUP
-===================================== */
-
-hideError();
+document.getElementById("analyzeBtn").addEventListener("click", handleRun);
+document.getElementById("usernameInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") handleRun();
+});
+document.getElementById("compareInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") handleRun();
+});
+
+document.getElementById("toggleCompareBtn").addEventListener("click", () => {
+  document.getElementById("compareRow").classList.toggle("hidden");
+});
+
+document.querySelectorAll(".sample-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.getElementById("usernameInput").value = btn.dataset.user;
+    document.getElementById("compareRow").classList.add("hidden");
+    handleRun();
+  });
+});
+
+document.getElementById("askBtn").addEventListener("click", answerProfileQuestion);
+document.getElementById("askInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") answerProfileQuestion();
+});
+
+document.getElementById("resetBtn").addEventListener("click", resetUI);
+document.getElementById("resetCompareBtn").addEventListener("click", resetUI);
+
+document.getElementById("saveCardBtn").addEventListener("click", () => {
+  if (!currentAudit) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = 760;
+  canvas.height = 360;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#090d16";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = "#1f2937";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(14, 14, canvas.width - 28, canvas.height - 28);
+
+  ctx.fillStyle = "#38bdf8";
+  ctx.font = "bold 20px Segoe UI, sans-serif";
+  ctx.fillText("GitAudit — Developer Readiness Scorecard", 36, 52);
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "bold 26px Segoe UI, sans-serif";
+  ctx.fillText(`@${currentAudit.profile.login} • ${currentAudit.score}/100`, 36, 98);
+
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "15px Segoe UI, sans-serif";
+  ctx.fillText(`${currentAudit.role} | ${currentAudit.originalCount} Original Repos | ${currentAudit.docPct}% Documented | ${currentAudit.liveCount} Live Demos`, 36, 132);
+
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "14px Segoe UI, sans-serif";
+  currentAudit.fixes.forEach((fix, i) => {
+    ctx.fillText(`• ${fix.slice(0, 84)}`, 36, 182 + i * 32);
+  });
+
+  const a = document.createElement("a");
+  a.download = `${currentAudit.profile.login}-gitaudit.png`;
+  a.href = canvas.toDataURL("image/png");
+  a.click();
+});
